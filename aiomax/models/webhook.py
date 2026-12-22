@@ -25,3 +25,4 @@ class SubscriptionResponse(BaseModel):
     """Ответ от POST/DELETE /subscriptions"""
     success: bool
     message: Optional[str] = None
+    code: Optional[str] = None

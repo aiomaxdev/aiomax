@@ -1,11 +1,12 @@
+import re
+from typing import List, Optional
+
 from aiomax.api_methods.base_method import BaseMethod
-from aiomax.enums.request_metod import RequestMethod
-from typing import Optional, List
+from aiomax.enums.request_method import RequestMethod
 from aiomax.models.webhook import SubscriptionResponse
 
 
 class SetSubscription(BaseMethod):
-    """Создание подписки на Webhook"""
     path = "subscriptions"
     method = RequestMethod.POST
     response_model = SubscriptionResponse
@@ -15,11 +16,21 @@ class SetSubscription(BaseMethod):
         *,
         url: str,
         update_types: Optional[List[str]] = None,
-        secret: Optional[str] = None
+        secret: Optional[str] = None,
     ):
-        json_data = {
-            "url": url,
-        }
+        if not url.startswith("https://"):
+            raise ValueError("url должен начинаться с https://")
+
+        if secret is not None:
+            if not 5 <= len(secret) <= 256:
+                raise ValueError("secret должен содержать от 5 до 256 символов")
+
+            if not re.fullmatch(r"[A-Za-z0-9-]+", secret):
+                raise ValueError(
+                    "secret может содержать только A-Z, a-z, 0-9 и дефис"
+                )
+
+        json_data = {"url": url}
 
         if update_types is not None:
             json_data["update_types"] = update_types

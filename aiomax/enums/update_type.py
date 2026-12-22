@@ -1,6 +1,11 @@
 from enum import Enum
 
 class UpdateTypeEnum(str, Enum):
+    BOT_ADMIN_PERMISSIONS_CHANGED = "bot_admin_permissions_changed"
+    SCHEDULED_MESSAGE_CREATED = "scheduled_message_created"
+    SCHEDULED_MESSAGE_EDITED = "scheduled_message_edited"
+    SCHEDULED_MESSAGE_REMOVED = "scheduled_message_removed"
+    SCHEDULED_MESSAGE_FAILED = "scheduled_message_failed"
     MESSAGE_CREATED = "message_created"
     MESSAGE_CALLBACK = "message_callback"
     MESSAGE_EDITED = "message_edited"

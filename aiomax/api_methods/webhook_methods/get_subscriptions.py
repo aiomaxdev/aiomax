@@ -1,5 +1,5 @@
 from aiomax.api_methods.base_method import BaseMethod
-from aiomax.enums.request_metod import RequestMethod
+from aiomax.enums.request_method import RequestMethod
 from typing import Optional, List
 from aiomax.models.webhook import SubscriptionsResponse
 

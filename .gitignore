@@ -59,7 +59,8 @@ MANIFEST
 *.swp
 *.swo
 *~
-
+project_dump.txt
+collect_project.py
 # OS
 .DS_Store
 .DS_Store?

@@ -2,7 +2,7 @@ from aiomax.api_methods.base_method import BaseMethod
 from typing import Any, Dict, List, Optional
 
 from aiomax.enums.api_enums import ApiEnums
-from aiomax.enums.request_metod import RequestMethod
+from aiomax.enums.request_method import RequestMethod
 from aiomax.models.response_status import ResponseStatus
 
 class DeletePinMessage(BaseMethod):

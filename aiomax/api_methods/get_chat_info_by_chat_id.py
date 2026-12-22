@@ -1,6 +1,6 @@
 from aiomax.api_methods.base_method import BaseMethod
 from aiomax.enums.api_enums import ApiEnums
-from aiomax.enums.request_metod import RequestMethod
+from aiomax.enums.request_method import RequestMethod
 from aiomax.models.chat import Chat
 
 class GetChatInfoById(BaseMethod):
@@ -9,8 +9,5 @@ class GetChatInfoById(BaseMethod):
 
 
     def __init__(self, *, chat_id: int | None = None):
-        params = {}
-        if chat_id is not None:
-            params["chatId"] = chat_id
         path = f"{ApiEnums.CHATS.value}/{chat_id}"
-        super().__init__(path=path, params = params)
+        super().__init__(path=path)

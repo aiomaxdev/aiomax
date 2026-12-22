@@ -27,6 +27,7 @@ class Chat(BaseModel):
     dialog_with_user: Optional[UserWithPhoto] = None
     chat_message_id: Optional[str] = None
     pinned_message: Optional[Message] = None
+    messages_count: Optional[int] = None
     
 class Chats(BaseModel):
     chats: List[Chat]

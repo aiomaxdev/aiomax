@@ -1,7 +1,7 @@
 from typing import Any, Dict, Optional, List
 from aiomax.api_methods.base_method import BaseMethod
 from aiomax.enums.api_enums import ApiEnums
-from aiomax.enums.request_metod import RequestMethod
+from aiomax.enums.request_method import RequestMethod
 from aiomax.models.attachments.attachments import Attachment
 from aiomax.models.response_status import MessageSendResponse
 

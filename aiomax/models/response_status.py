@@ -7,8 +7,9 @@ from aiomax.models.user import ChatMember
 
 
 class ResponseStatus(BaseModel):
-    success:bool
+    success: bool
     message: Optional[str] = None
+    code: Optional[str] = None
 
 class GetPinnedMessageResponse(BaseModel):
     message: Message | None = None
@@ -24,6 +25,7 @@ class FailedUserDetail(BaseModel):
 class AddMembersToChat(BaseModel):
     success: bool
     message: Optional[str] = None
+    code: Optional[str] = None
     failed_user_ids: Optional[List[int]] = None
     failed_user_details: Optional[List[FailedUserDetail]] = None
 

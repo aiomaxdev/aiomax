@@ -1,6 +1,7 @@
 from typing import Dict, List, Optional, Callable, Awaitable, Any
 import asyncio
 from aiohttp import web
+import ssl
 
 from aiomax.api_methods.send_answer import SendAnswer
 from aiomax.api_methods.delete_bot_from_chat import DeleteBotFromChat
@@ -75,8 +76,11 @@ class Bot:
     async def get_updates(self, **kwargs):
         return await self(GetUpdates(**kwargs))
 
-    async def get_chats(self, **kwargs) ->Chats:
-        return await self(GetChats(**kwargs))
+    async def get_chats(self, **kwargs) -> Chats:
+        raise RuntimeError(
+            "GET /chats больше не поддерживается MAX API. "
+            "Используйте chat_id из webhook-события или метод POST /subscriptions."
+        )
 
     async def get_chat_info_by_chat_id(self, **kwargs) -> Chat:
         return await self(GetChatInfoById(**kwargs))
@@ -226,14 +230,16 @@ class Bot:
         return self.dispatcher.register_handler(update_type, callback)
 
     # Webhook сервер
+
     async def start_webhook(
         self,
         *,
         host: str = "0.0.0.0",
-        port: int = 8080,
+        port: int = 443,
         path: str = "/webhook",
         webhook_url: Optional[str] = None,
         secret: Optional[str] = None,
+        ssl_context: Optional[ssl.SSLContext] = None,
     ):
         """Запуск webhook сервера"""
 
@@ -241,12 +247,18 @@ class Bot:
         self._webhook_app.router.add_post(path, self._webhook_handler)
         self._webhook_secret = secret
         self._webhook_runner = web.AppRunner(self._webhook_app)
-        await self._webhook_runner.setup()
+        self.webhook_runner = web.AppRunner(self.webhook_app)
+        await self.webhook_runner.setup()
 
-        site = web.TCPSite(self._webhook_runner, host, port)
+        site = web.TCPSite(
+            self.webhook_runner,
+            host,
+            port,
+            ssl_context=ssl_context,
+        )
         await site.start()
 
-        print(f"Webhook server started at http://{host}:{port}{path}")
+        print(f"Webhook server started at https://{host}:{port}{path}")
 
         # если пользователь передал URL — регистрируем webhook
         if webhook_url:

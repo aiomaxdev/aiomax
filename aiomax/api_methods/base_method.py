@@ -3,7 +3,7 @@ from typing import Dict, Any, Optional, Type
 
 from pydantic import BaseModel
 
-from aiomax.enums.request_metod import RequestMethod
+from aiomax.enums.request_method import RequestMethod
 
 
 class BaseMethod(ABC):
