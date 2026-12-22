@@ -1,7 +1,10 @@
 from typing import Dict, List, Optional, Callable, Awaitable, Any
 import asyncio
-from aiohttp import web
+import hmac
 import ssl
+import warnings
+
+from aiohttp import web
 
 from aiomax.api_methods.send_answer import SendAnswer
 from aiomax.api_methods.delete_bot_from_chat import DeleteBotFromChat
@@ -13,7 +16,6 @@ from aiomax.api_methods.delete_pin_message import DeletePinMessage
 from aiomax.api_methods.get_chat_admins import GetAdminsFromChats
 from aiomax.api_methods.get_chat_info_by_chat_id import GetChatInfoById
 from aiomax.api_methods.get_chat_members import GetMembersFromChats
-from aiomax.api_methods.get_chats import GetChats
 from aiomax.api_methods.get_me_from_chats import GetMeFromChats
 from aiomax.api_methods.get_message import GetMessage
 from aiomax.api_methods.get_pinned_message import GetPinnedMessage
@@ -29,7 +31,13 @@ from aiomax.client.client import MAXClient
 from aiomax.api_methods.get_messages import GetMessages
 from aiomax.api_methods.get_me import GetMe
 from aiomax.models.message import Message
-from aiomax.models.response_status import GetChatMemberResponse, MessageSendResponse, ResponseStatus
+from aiomax.models.response_status import (
+    AddMembersToChat,
+    GetChatMemberResponse,
+    GetPinnedMessageResponse,
+    MessageSendResponse,
+    ResponseStatus,
+)
 from aiomax.models.user import BotInfo, ChatMember
 from aiomax.models.chat import Chat, Chats
 from aiomax.models.update import Update
@@ -47,6 +55,7 @@ class Bot:
         self._marker: int | None = None
         self._is_running = False
         self.dispatcher = Dispatcher()
+
         self._webhook_app: Optional[web.Application] = None
         self._webhook_runner: Optional[web.AppRunner] = None
         self._webhook_secret: str | None = None
@@ -66,7 +75,7 @@ class Bot:
     async def __call__(self, method):
         return await self.client.request(method)
 
-    # сахарок
+    # Сахарные методы
     async def get_me(self) -> BotInfo:
         return await self(GetMe())
 
@@ -88,22 +97,22 @@ class Bot:
     async def patch_chat_info_by_chat_id(self, **kwargs) -> Chat:
         return await self(PatchChatInfoById(**kwargs))
 
-    async def delete_chat_by_chat_id(self, **kwargs)->ResponseStatus:
+    async def delete_chat_by_chat_id(self, **kwargs) -> ResponseStatus:
         return await self(DeleteChatById(**kwargs))
 
     async def send_message(self, **kwargs) -> MessageSendResponse:
         return await self(SendMessage(**kwargs))
 
-    async def send_action(self, **kwargs)->ResponseStatus:
+    async def send_action(self, **kwargs) -> ResponseStatus:
         return await self(SendAction(**kwargs))
 
-    async def get_pinned_message(self, **kwargs) ->Message:
+    async def get_pinned_message(self, **kwargs) -> GetPinnedMessageResponse:
         return await self(GetPinnedMessage(**kwargs))
 
-    async def pin_message(self, **kwargs) ->ResponseStatus:
+    async def pin_message(self, **kwargs) -> ResponseStatus:
         return await self(PutPinMessage(**kwargs))
 
-    async def unpin_message(self, **kwargs) ->ResponseStatus:
+    async def unpin_message(self, **kwargs) -> ResponseStatus:
         return await self(DeletePinMessage(**kwargs))
 
     async def get_me_from_chat(self, **kwargs) -> ChatMember:
@@ -124,7 +133,7 @@ class Bot:
     async def get_members_from_chat(self, **kwargs) -> GetChatMemberResponse:
         return await self(GetMembersFromChats(**kwargs))
 
-    async def add_members_to_chat(self, **kwargs):
+    async def add_members_to_chat(self, **kwargs) -> AddMembersToChat:
         return await self(PostChatMembers(**kwargs))
 
     async def delete_members_from_chat(self, **kwargs) -> ResponseStatus:
@@ -138,7 +147,7 @@ class Bot:
 
     async def get_message(self, **kwargs) -> Message:
         return await self(GetMessage(**kwargs))
-    
+
     async def answer_callback(
         self,
         *,
@@ -151,10 +160,10 @@ class Bot:
             SendAnswer(
                 callback_id=callback_id,
                 message=message,
-                notification=notification
+                notification=notification,
             )
         )
-    
+
     # Webhook методы
     async def get_subscriptions(self) -> SubscriptionsResponse:
         """Получение списка подписок на Webhook"""
@@ -164,17 +173,29 @@ class Bot:
         self,
         url: str,
         update_types: Optional[List[str]] = None,
-        secret: Optional[str] = None
+        secret: Optional[str] = None,
     ) -> SubscriptionResponse:
         """Создание подписки на Webhook"""
-        return await self(SetSubscription(url=url, update_types=update_types, secret=secret))
+        return await self(
+            SetSubscription(
+                url=url,
+                update_types=update_types,
+                secret=secret,
+            )
+        )
 
     async def delete_subscription(self, url: str) -> SubscriptionResponse:
         """Отписка от Webhook"""
         return await self(DeleteSubscription(url=url))
 
     # Polling с диспетчеризацией
-    async def start_polling(self, *, limit:int =100, timeout: int = 30, types: List[str]| None =None):
+    async def start_polling(
+        self,
+        *,
+        limit: int = 100,
+        timeout: int = 30,
+        types: List[str] | None = None,
+    ):
         """Запуск long polling с автоматической диспетчеризацией обновлений"""
         self._is_running = True
 
@@ -185,7 +206,7 @@ class Bot:
                         marker=self._marker,
                         limit=limit,
                         timeout=timeout,
-                        types=types
+                        types=types,
                     )
 
                     updates = response.get("updates", [])
@@ -193,19 +214,23 @@ class Bot:
 
                     if updates:
                         await asyncio.gather(
-                            *(self.dispatcher.dispatch(update_data) for update_data in updates),
-                            return_exceptions=True
+                            *(
+                                self.dispatcher.dispatch(update_data)
+                                for update_data in updates
+                            ),
+                            return_exceptions=True,
                         )
 
                 except Exception:
                     import traceback
+
                     traceback.print_exc()
                     await asyncio.sleep(5)
 
         except asyncio.CancelledError:
             pass
 
-    # Обработчики событий (декораторы)
+    # Обработчики событий
     def on_message(self, *filters):
         return self.dispatcher.on_message(*filters)
 
@@ -224,13 +249,12 @@ class Bot:
     def register_handler(
         self,
         update_type: UpdateTypeEnum | str,
-        callback: Callable[[Update], Awaitable[Any]]
+        callback: Callable[[Update], Awaitable[Any]],
     ):
         """Регистрация обработчика для конкретного типа обновления"""
         return self.dispatcher.register_handler(update_type, callback)
 
     # Webhook сервер
-
     async def start_webhook(
         self,
         *,
@@ -238,57 +262,94 @@ class Bot:
         port: int = 443,
         path: str = "/webhook",
         webhook_url: Optional[str] = None,
+        update_types: Optional[List[str]] = None,
         secret: Optional[str] = None,
         ssl_context: Optional[ssl.SSLContext] = None,
     ):
-        """Запуск webhook сервера"""
+        """
+        Запуск webhook-сервера.
+
+        Для прямого подключения к MAX нужен HTTPS на порту 443
+        и ssl_context с доверенным сертификатом.
+
+        Если приложение стоит за nginx или другим reverse proxy,
+        можно слушать HTTP на localhost, а TLS завершать на proxy.
+        """
+        if not path.startswith("/"):
+            raise ValueError("path должен начинаться с /")
+
+        if ssl_context is None:
+            warnings.warn(
+                "Webhook запущен без TLS. Это допустимо только за reverse proxy. "
+                "MAX не принимает HTTP-webhook напрямую.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
 
         self._webhook_app = web.Application()
         self._webhook_app.router.add_post(path, self._webhook_handler)
         self._webhook_secret = secret
+
         self._webhook_runner = web.AppRunner(self._webhook_app)
-        self.webhook_runner = web.AppRunner(self.webhook_app)
-        await self.webhook_runner.setup()
 
-        site = web.TCPSite(
-            self.webhook_runner,
-            host,
-            port,
-            ssl_context=ssl_context,
-        )
-        await site.start()
+        try:
+            await self._webhook_runner.setup()
 
-        print(f"Webhook server started at https://{host}:{port}{path}")
-
-        # если пользователь передал URL — регистрируем webhook
-        if webhook_url:
-            await self.set_subscription(
-                url=webhook_url,
-                secret=secret
+            site = web.TCPSite(
+                self._webhook_runner,
+                host,
+                port,
+                ssl_context=ssl_context,
             )
+            await site.start()
+
+            print(f"Webhook server started at https://{host}:{port}{path}")
+
+            if webhook_url:
+                await self.set_subscription(
+                    url=webhook_url,
+                    update_types=update_types,
+                    secret=secret,
+                )
+
+        except Exception:
+            await self.stop_webhook()
+            raise
 
     async def stop_webhook(self):
-        """Остановка webhook сервера"""
+        """Остановка webhook-сервера"""
         if self._webhook_runner:
             await self._webhook_runner.cleanup()
-            self._webhook_runner = None
-            self._webhook_app = None
+
+        self._webhook_runner = None
+        self._webhook_app = None
+        self._webhook_secret = None
 
     async def _webhook_handler(self, request: web.Request) -> web.Response:
-        """Обработчик входящих webhook запросов"""
+        """Обработчик входящих webhook-запросов"""
+        if self._webhook_secret:
+            secret = request.headers.get("X-Max-Bot-Api-Secret", "")
+
+            if not hmac.compare_digest(secret, self._webhook_secret):
+                return web.Response(status=403)
+
         try:
-            # Проверяем секрет если указан
-            if self._webhook_secret:
-                secret = request.headers.get("X-Max-Bot-Api-Secret")
-                if secret != self._webhook_secret:
-                    return web.Response(status=403)
-
             data = await request.json()
+        except Exception:
+            return web.json_response(
+                {"status": "invalid json"},
+                status=400,
+            )
 
-            # Обрабатываем обновление через диспетчер
+        asyncio.create_task(self._process_webhook_update(data))
+
+        return web.json_response({"status": "ok"})
+
+    async def _process_webhook_update(self, data: Dict[str, Any]) -> None:
+        """Фоновая обработка события, чтобы успеть ответить 200 за 30 секунд"""
+        try:
             await self.dispatcher.dispatch(data)
+        except Exception:
+            import traceback
 
-            return web.json_response({"status": "ok"})
-        except Exception as e:
-            print(f"Error processing webhook: {e}")
-            return web.json_response({"status": "error"}, status=500)
+            traceback.print_exc()
