@@ -8,16 +8,9 @@
 ## Installation
 
 ```bash
-pip install aiomax
+pip install aiomax-python
 ```
 
-## Optional Dependencies
-
-For faster JSON parsing:
-
-```bash
-pip install aiomax[ujson]
-```
 
 ## Verification
 
